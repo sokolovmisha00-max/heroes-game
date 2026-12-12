@@ -493,12 +493,12 @@ WIN_SCORE = 10
 
 MAP_SIZE = 3
 TERRAIN_ICONS = {
-    "Лес": "🌲",
-    "Горы": "⛰️",
-    "Поле": "🌾",
-    "Вода": "🌊",
-    "Деревня": "🏠",
-    "Пещера": "🕳️",
+    "Лес": "https://cdn-icons-png.flaticon.com/512/2830/2830284.png",
+    "Горы": "https://cdn-icons-png.flaticon.com/512/2798/2798012.png",
+    "Поле": "https://cdn-icons-png.flaticon.com/512/2825/2825137.png",
+    "Вода": "https://cdn-icons-png.flaticon.com/512/2830/2830321.png",
+    "Деревня": "https://cdn-icons-png.flaticon.com/512/263/263118.png",
+    "Пещера": "https://cdn-icons-png.flaticon.com/512/2933/2933170.png",
 }
 TERRAIN_CLASSES = {
     "Лес": "tile-forest",
@@ -707,6 +707,11 @@ BUILDING_TYPES = [
 ]
 
 
+
+def get_img_html(img_url, size="60px"):
+    return f'<img src="{img_url}" style="width: {size}; height: {size}; object-fit: contain; margin-bottom: 5px; filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.3));">'
+
+
 def map_cell_html(cell, players, current=False, fog=False):
     """Возвращает HTML-блок клетки карты в виде картонного тайла."""
     if fog:
@@ -715,13 +720,20 @@ def map_cell_html(cell, players, current=False, fog=False):
     css_class = "map-cell current" if current else "map-cell"
     terrain_class = TERRAIN_CLASSES.get(cell["terrain"], "tile-field")
     parts = [
-        f'<div class="tile-icon">{TERRAIN_ICONS[cell["terrain"]]}</div>',
+        f'<div class="tile-icon">{get_img_html(TERRAIN_ICONS[cell["terrain"]], "50px")}</div>',
         f'<div class="map-terrain">{html.escape(cell["terrain"])}</div>',
     ]
     if cell["monster"]:
         monster = cell["monster"]
+        monster_imgs = {
+            "Гоблин": "https://cdn-icons-png.flaticon.com/512/4223/4223171.png",
+            "Скелет": "https://cdn-icons-png.flaticon.com/512/4223/4223175.png",
+            "Волк": "https://cdn-icons-png.flaticon.com/512/616/616408.png"
+        }
+        m_img = monster_imgs.get(monster["name"], "")
+        img_html = get_img_html(m_img, "30px") if m_img else ""
         parts.append(
-            f'<div class="monster-seal">👹 {html.escape(monster["name"])} '
+            f'<div class="monster-seal">{img_html} {html.escape(monster["name"])} '
             f"· сила {monster['power']}</div>"
         )
     if cell["treasure"]:
@@ -989,16 +1001,24 @@ def show_board(room, player):
     crown = " 👑" if player["is_host"] else ""
     role = "Ведущий" if player["is_host"] else "Игрок"
 
+    building_imgs = {
+        "Хижина": "https://cdn-icons-png.flaticon.com/512/263/263118.png",
+        "Казармы": "https://cdn-icons-png.flaticon.com/512/2534/2534820.png",
+        "Ратуша": "https://cdn-icons-png.flaticon.com/512/2933/2933212.png",
+        "Башня": "https://cdn-icons-png.flaticon.com/512/2933/2933233.png"
+    }
     building_cards = []
     for index in range(player["buildings"]):
         if index < len(BUILDING_TYPES):
             icon, name = BUILDING_TYPES[index]
         else:
             icon, name = "🏗️", f"Постройка {index + 1}"
+        
+        img_url = building_imgs.get(name, "https://cdn-icons-png.flaticon.com/512/263/263118.png")
         building_cards.append(
             f'<div class="building-card">'
-            f'<span class="building-icon">{icon}</span>'
-            f"{html.escape(name)}</div>"
+            f'{get_img_html(img_url, "40px")}'
+            f"<div>{html.escape(name)}</div></div>"
         )
     buildings_html = (
         "".join(building_cards)
