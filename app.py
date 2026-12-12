@@ -4,12 +4,230 @@
 а состояние текущего игрока — в st.session_state.
 """
 
+import html
 import random
 import string
 
 import streamlit as st
 
 st.set_page_config(page_title="Герои — прототип", page_icon="🛡️", layout="wide")
+
+
+def apply_custom_styles():
+    """Подключает темную фэнтезийную тему приложения."""
+    st.markdown(
+        """
+<style>
+/* Фон и базовый текст */
+.stApp,
+[data-testid="stAppViewContainer"] {
+    background-color: #1a1a1e;
+    color: #e0e0e0;
+}
+[data-testid="stHeader"] {
+    background: rgba(26, 26, 30, 0.92);
+}
+.block-container {
+    padding-top: 2.2rem;
+}
+p, li, label, .stMarkdown {
+    color: #e0e0e0;
+}
+
+/* Заголовки */
+h1, h2, h3, h4 {
+    color: #fca311 !important;
+    font-family: 'Georgia', 'Times New Roman', serif !important;
+    letter-spacing: 0.02em;
+}
+h1 {
+    text-shadow: 0 0 18px rgba(252, 163, 17, 0.25);
+}
+
+/* Поля ввода */
+[data-testid="stTextInput"] input,
+[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+    background-color: #2b2b36 !important;
+    color: #e0e0e0 !important;
+    border-color: #3a3a44 !important;
+}
+
+/* Кнопки */
+.stButton > button {
+    background-color: #fca311;
+    color: #1a1a1e;
+    border: 1px solid #fca311;
+    border-radius: 10px;
+    font-weight: 700;
+    padding: 0.45rem 1rem;
+    transition: transform 0.15s ease, background-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+.stButton > button:hover {
+    background-color: #ffc04d;
+    border-color: #ffc04d;
+    color: #1a1a1e;
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 6px 16px rgba(252, 163, 17, 0.3);
+}
+.stButton > button:active {
+    transform: scale(0.99);
+}
+.stButton > button:disabled {
+    background-color: #34343f;
+    border-color: #34343f;
+    color: #8b8b98;
+    box-shadow: none;
+    transform: none;
+    opacity: 1;
+}
+
+/* Карточка планшета игрока */
+.player-card {
+    background-color: #2b2b36;
+    border-left: 4px solid #fca311;
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin: 10px 0 18px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.player-card h4 {
+    margin: 0 0 4px;
+    color: #fca311 !important;
+    font-family: 'Georgia', serif !important;
+    font-size: 1.45rem;
+}
+.player-faction {
+    color: #b9b9c6;
+    margin-bottom: 14px;
+}
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+}
+.stat {
+    background-color: #22222a;
+    border: 1px solid #3a3a44;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+.stat-label {
+    display: block;
+    color: #a7a7b4;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.stat-value {
+    color: #f5e6c8;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+/* Клетки карты */
+.map-cell {
+    min-height: 142px;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #262630 0%, #202028 100%);
+    border: 1px solid #3a3a44;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.2),
+        0 4px 12px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #e0e0e0;
+}
+.map-cell.current {
+    border: 2px solid #fca311;
+    box-shadow: 0 0 18px rgba(252, 163, 17, 0.55),
+        inset 0 0 20px rgba(252, 163, 17, 0.08);
+}
+.map-cell.fog {
+    align-items: center;
+    justify-content: center;
+    color: #777783;
+    border-style: dashed;
+    background: #202028;
+    font-style: italic;
+}
+.map-terrain {
+    color: #f5e6c8;
+    font-family: 'Georgia', serif;
+    font-size: 1.03rem;
+    font-weight: 700;
+}
+.map-monster {
+    color: #ff8f6b;
+    font-size: 0.9rem;
+}
+.map-treasure {
+    color: #ffd166;
+    font-size: 0.9rem;
+}
+.map-players {
+    color: #9fd8ff;
+    font-size: 0.9rem;
+    margin-top: auto;
+}
+.map-empty {
+    color: #666674;
+}
+
+/* Таблица игроков */
+.players-table-wrap {
+    border: 1px solid #3a3a44;
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: #2b2b36;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    margin: 10px 0 18px;
+}
+.players-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.players-table th {
+    background-color: #22222a;
+    color: #fca311;
+    font-family: 'Georgia', serif;
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid #3a3a44;
+    font-size: 0.92rem;
+}
+.players-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #32323c;
+    color: #e0e0e0;
+    font-size: 0.95rem;
+}
+.players-table tr:last-child td {
+    border-bottom: none;
+}
+.players-table tbody tr:hover td {
+    background-color: #32323c;
+}
+
+/* Прочее */
+hr {
+    border-color: #3a3a44;
+}
+[data-testid="stAlert"] {
+    background-color: #2b2b36;
+    color: #f5e6c8;
+    border: 1px solid #3a3a44;
+}
+</style>
+""",
+        unsafe_allow_html=True,
+    )
+
+
+apply_custom_styles()
+
 
 
 @st.cache_resource
@@ -202,15 +420,32 @@ ACTIONS = {
 }
 
 
-def map_cell_label(cell):
-    """Короткая подпись клетки для кнопки перемещения."""
-    lines = [f"{TERRAIN_ICONS[cell['terrain']]} {cell['terrain']}"]
+def map_cell_html(cell, players, current=False, fog=False):
+    """Возвращает HTML-блок клетки карты."""
+    if fog:
+        return '<div class="map-cell fog">❓ Туман</div>'
+
+    css_class = "map-cell current" if current else "map-cell"
+    parts = [
+        f'<div class="map-terrain">{TERRAIN_ICONS[cell["terrain"]]} '
+        f"{html.escape(cell['terrain'])}</div>"
+    ]
     if cell["monster"]:
         monster = cell["monster"]
-        lines.append(f"👹 {monster['name']} ({monster['power']})")
+        parts.append(
+            f'<div class="map-monster">👹 {html.escape(monster["name"])} '
+            f"· сила {monster['power']}</div>"
+        )
     if cell["treasure"]:
-        lines.append(f"💰 +{cell['treasure']} золота")
-    return "\n".join(lines)
+        parts.append(
+            f'<div class="map-treasure">💰 +{cell["treasure"]} золота</div>'
+        )
+    if players:
+        names = ", ".join(html.escape(name) for name in players)
+        parts.append(f'<div class="map-players">🧙 {names}</div>')
+    else:
+        parts.append('<div class="map-players map-empty">—</div>')
+    return f'<div class="{css_class}">' + "".join(parts) + "</div>"
 
 
 def move_player(room, player, coord):
@@ -235,11 +470,12 @@ def move_player(room, player, coord):
 
 
 def show_map(room, player):
-    """Карта игрока с туманом войны и кнопками перемещения."""
+    """Карта игрока: туман войны и кнопки перемещения к соседним клеткам."""
     st.write("## Карта")
     st.write("Видна текущая клетка и соседи. Остальные клетки скрыты туманом войны.")
 
     position = room["player_positions"][player["name"]]
+    positions = room["player_positions"]
     st.write(f"Ваша позиция: **({position[0]}, {position[1]})**")
 
     if player.get("blocked"):
@@ -250,53 +486,53 @@ def show_map(room, player):
     room_code = st.session_state.get("room_code", "")
 
     for y in range(MAP_SIZE):
-        columns = st.columns(MAP_SIZE)
+        columns = st.columns(MAP_SIZE, gap="small")
         for x in range(MAP_SIZE):
             coord = (x, y)
             cell = room["map"][coord]
-            if coord == position:
-                label = "🧙 Вы здесь"
-                disabled = True
-            elif coord not in adjacent:
-                label = "?"
-                disabled = True
-            else:
-                label = map_cell_label(cell)
-                disabled = blocked
-
-            clicked = columns[x].button(
-                label,
-                key=f"map_{room_code}_{player['name']}_{x}_{y}",
-                disabled=disabled,
-                use_container_width=True,
+            is_visible = coord == position or coord in adjacent
+            players_here = [
+                name for name, pos in positions.items() if pos == coord
+            ]
+            cell_markup = map_cell_html(
+                cell,
+                players_here if is_visible else [],
+                current=coord == position,
+                fog=not is_visible,
             )
-            if clicked:
-                move_player(room, player, coord)
+            columns[x].markdown(cell_markup, unsafe_allow_html=True)
+
+            if coord in adjacent:
+                if columns[x].button(
+                    "Перейти",
+                    key=f"map_{room_code}_{player['name']}_{x}_{y}",
+                    disabled=blocked,
+                    use_container_width=True,
+                ):
+                    move_player(room, player, coord)
+        st.write("")
 
 
 def show_full_map(room, title="Карта ведущего"):
-    """Полная карта без тумана войны: клетки, монстры и все игроки."""
+    """Полная карта без тумана войны: сетка 3x3 из HTML-карточек."""
     st.write(f"### {title}")
     st.write("Видны все клетки, монстры и позиции игроков.")
 
     positions = room["player_positions"]
     for y in range(MAP_SIZE):
-        columns = st.columns(MAP_SIZE)
+        row = st.columns(MAP_SIZE, gap="small")
         for x in range(MAP_SIZE):
             coord = (x, y)
             cell = room["map"][coord]
-            with columns[x]:
-                st.write(f"**{TERRAIN_ICONS[cell['terrain']]} {cell['terrain']}**")
-                if cell["monster"]:
-                    monster = cell["monster"]
-                    st.write(f"👹 {monster['name']} (сила {monster['power']})")
-                if cell["treasure"]:
-                    st.write(f"💰 Сокровище (+{cell['treasure']} золота)")
-                players_here = [name for name, pos in positions.items() if pos == coord]
-                if players_here:
-                    st.write("🧙 " + ", ".join(players_here))
-                else:
-                    st.write("—")
+            players_here = [
+                name for name, pos in positions.items() if pos == coord
+            ]
+            row[x].markdown(
+                map_cell_html(cell, players_here),
+                unsafe_allow_html=True,
+            )
+        st.write("")
+
 
 
 
@@ -351,21 +587,31 @@ def show_login():
 
 
 def show_board(room, player):
-    """Планшет игрока и кнопки действий."""
-    st.write(f"## Планшет: {player['name']}")
-    st.write(f"Фракция: **{player['faction']}** — {FACTIONS[player['faction']]['bonus']}")
+    """Планшет игрока в виде HTML-карточки и кнопки действий."""
+    faction = FACTIONS[player["faction"]]
+    crown = " 👑" if player["is_host"] else ""
 
-    gold_col, wood_col, iron_col = st.columns(3)
-    gold_col.write(f"**Золото:** {player['gold']}")
-    wood_col.write(f"**Дерево:** {player['wood']}")
-    iron_col.write(f"**Железо:** {player['iron']}")
-
-    army_col, build_col, attack_col = st.columns(3)
-    army_col.write(f"**Войска:** {player['army']}")
-    build_col.write(f"**Здания:** {player['buildings']}")
-    attack_col.write(f"**Сила атаки:** {player_attack(player)}")
-
-    st.write(f"**Трофеи:** {player['kills']} · **Сила монстра:** {MONSTER_POWER}")
+    st.write("## Планшет игрока")
+    st.markdown(
+        f"""
+<div class="player-card">
+  <h4>{html.escape(player['name'])}{crown}</h4>
+  <div class="player-faction">
+    Фракция: <b>{html.escape(player['faction'])}</b> — {html.escape(faction['bonus'])}
+  </div>
+  <div class="stats-grid">
+    <div class="stat"><span class="stat-label">💰 Золото</span><span class="stat-value">{player['gold']}</span></div>
+    <div class="stat"><span class="stat-label">🌲 Дерево</span><span class="stat-value">{player['wood']}</span></div>
+    <div class="stat"><span class="stat-label">⛏️ Железо</span><span class="stat-value">{player['iron']}</span></div>
+    <div class="stat"><span class="stat-label">🛡️ Войска</span><span class="stat-value">{player['army']}</span></div>
+    <div class="stat"><span class="stat-label">🏰 Здания</span><span class="stat-value">{player['buildings']}</span></div>
+    <div class="stat"><span class="stat-label">⚔️ Сила атаки</span><span class="stat-value">{player_attack(player)}</span></div>
+    <div class="stat"><span class="stat-label">🏆 Трофеи</span><span class="stat-value">{player['kills']}</span></div>
+  </div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
 
     st.write("### Действия")
     action_cols = st.columns(4)
@@ -375,30 +621,35 @@ def show_board(room, player):
 
 
 def show_common_screen(room, player):
-    """Общий экран: все игроки, их ресурсы и переключение раунда."""
+    """Общий экран: таблица игроков и переключение раунда."""
     st.write("## Общий экран")
     st.write(f"Раунд: **{room['round']}** · Игроков в комнате: {len(room['players'])}")
 
-    headers = st.columns([2, 2, 1, 1, 1, 1, 1, 1])
-    for column, title in zip(
-        headers, ["Игрок", "Фракция", "Золото", "Дерево", "Железо", "Здания", "Войска", "Трофеи"]
-    ):
-        column.write(f"**{title}**")
-
+    rows = []
     for name, other in room["players"].items():
-        row = st.columns([2, 2, 1, 1, 1, 1, 1, 1])
-        values = [
-            name + (" 👑" if other["is_host"] else ""),
-            other["faction"],
-            other["gold"],
-            other["wood"],
-            other["iron"],
-            other["buildings"],
-            other["army"],
-            other["kills"],
-        ]
-        for column, value in zip(row, values):
-            column.write(value)
+        crown = " 👑" if other["is_host"] else ""
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(name)}{crown}</td>"
+            f"<td>{html.escape(other['faction'])}</td>"
+            f"<td>{other['gold']}</td>"
+            f"<td>{other['wood']}</td>"
+            f"<td>{other['iron']}</td>"
+            f"<td>{other['buildings']}</td>"
+            f"<td>{other['army']}</td>"
+            f"<td>{other['kills']}</td>"
+            "</tr>"
+        )
+
+    st.markdown(
+        '<div class="players-table-wrap"><table class="players-table">'
+        "<thead><tr>"
+        "<th>Игрок</th><th>Фракция</th><th>Золото</th><th>Дерево</th>"
+        "<th>Железо</th><th>Здания</th><th>Войска</th><th>Трофеи</th>"
+        "</tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
 
     if player["is_host"]:
         if st.button("Следующий раунд"):
