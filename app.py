@@ -489,6 +489,7 @@ FACTIONS = {
 }
 
 MONSTER_POWER = 3
+WIN_SCORE = 10
 
 MAP_SIZE = 3
 TERRAIN_ICONS = {
@@ -547,6 +548,7 @@ def new_player(name, faction, is_host=False):
         "artifacts": 0,
         "blocked": False,
         "is_host": is_host,
+        "score": 0,
     }
 
 
@@ -663,7 +665,8 @@ def build(player):
     player["wood"] -= 3
     player["iron"] -= 2
     player["buildings"] += 1
-    return "Построено здание. Теперь добыча приносит +1 золота."
+    player["score"] += 3
+    return "Построено здание. (+3 очка) Теперь добыча приносит +1 золота."
 
 
 def hire(player):
@@ -762,8 +765,10 @@ def move_player(room, player, coord):
             message += f" Найдено сокровище: +{reward_gold} золота."
         if treasure.get("reward_type") == "артефакт":
             player["artifacts"] = player.get("artifacts", 0) + 1
-            message += " Найден артефакт!"
+            player["score"] += 5
+            message += " Найден артефакт! (+5 очков)"
         cell["treasure"] = None
+    check_win(room, player)
     finish(message)
 
 
@@ -789,6 +794,7 @@ def resolve_combat(room, player):
         reward_trophy = monster.get("reward_trophy") or 0
         player["gold"] += reward_gold
         player["kills"] += reward_trophy
+        player["score"] += 2
         cell["monster"] = None
         room["player_positions"][player["name"]] = target_pos
 
@@ -796,6 +802,7 @@ def resolve_combat(room, player):
         if reward_trophy:
             parts.append(f"Трофеи: +{reward_trophy}.")
         st.session_state.pop("combat", None)
+        check_win(room, player)
         finish(" ".join(parts))
         return
 
@@ -1045,6 +1052,7 @@ def show_board(room, player):
   <div class="board-section-title">Трофеи</div>
   <div class="resource-grid two">
     <div class="stat resource-card"><span class="resource-icon">🏆</span><span class="stat-label">Трофеи</span><span class="stat-value">{player['kills']}</span></div>
+    <div class="stat resource-card" style="border-color: #d4a017;"><span class="resource-icon">⭐</span><span class="stat-label">Очки</span><span class="stat-value">{player.get('score', 0)}</span></div>
     <div class="stat resource-card"><span class="resource-icon">🔮</span><span class="stat-label">Артефакты</span><span class="stat-value">{player.get('artifacts', 0)}</span></div>
   </div>
 </div>
@@ -1102,6 +1110,41 @@ def show_common_screen(room, player):
         st.write("Раунды переключает ведущий (создатель комнаты).")
 
 
+
+def check_win(room, player):
+    if player["score"] >= WIN_SCORE and not room.get("game_over"):
+        room["game_over"] = True
+        room["winner"] = player["name"]
+        finish(f"🏆 {player['name']} достигает {WIN_SCORE} очков и побеждает!")
+
+def show_game_over(room):
+    st.markdown(
+        f"""
+<div class="player-card" style="text-align: center; padding: 40px;">
+  <h1 style="font-size: 3rem; margin-bottom: 10px;">🏆 Игра окончена!</h1>
+  <h2 style="color: #d4a017;">Победитель: {html.escape(room['winner'])}</h2>
+  <p style="font-size: 1.2rem;">Поздравляем с блестящей победой!</p>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    rows = []
+    for name, p in room["players"].items():
+        rows.append(f"<tr><td>{html.escape(name)}</td><td>{p['faction']}</td><td>{p.get('score', 0)}</td></tr>")
+    
+    st.markdown(
+        '<div class="players-table-wrap"><table class="players-table">'
+        "<thead><tr><th>Игрок</th><th>Фракция</th><th>Очки</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
+    
+    if st.button("Выйти в главное меню"):
+        reset_session()
+        st.rerun()
+
+
 def show_game():
     """Основной экран: планшет игрока и общий экран."""
     code = st.session_state.get("room_code")
@@ -1115,6 +1158,10 @@ def show_game():
 
     ensure_room_map(room)
     player = room["players"][name]
+
+    if room.get("game_over"):
+        show_game_over(room)
+        return
 
     flash = st.session_state.pop("flash", None)
     flash_type = st.session_state.pop("flash_type", "success")
