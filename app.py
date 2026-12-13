@@ -493,12 +493,12 @@ WIN_SCORE = 10
 
 MAP_SIZE = 3
 TERRAIN_ICONS = {
-    "Лес": "https://cdn-icons-png.flaticon.com/512/2830/2830284.png",
-    "Горы": "https://cdn-icons-png.flaticon.com/512/2798/2798012.png",
-    "Поле": "https://cdn-icons-png.flaticon.com/512/2825/2825137.png",
-    "Вода": "https://cdn-icons-png.flaticon.com/512/2830/2830321.png",
-    "Деревня": "https://cdn-icons-png.flaticon.com/512/263/263118.png",
-    "Пещера": "https://cdn-icons-png.flaticon.com/512/2933/2933170.png",
+    "Лес": "https://img.icons8.com/color/512/forest.png",
+    "Горы": "https://img.icons8.com/color/512/mountain.png",
+    "Поле": "https://img.icons8.com/color/512/wheat.png",
+    "Вода": "https://img.icons8.com/color/512/water.png",
+    "Деревня": "https://img.icons8.com/color/512/village.png",
+    "Пещера": "https://img.icons8.com/color/512/cave.png",
 }
 TERRAIN_CLASSES = {
     "Лес": "tile-forest",
@@ -507,6 +507,18 @@ TERRAIN_CLASSES = {
     "Вода": "tile-water",
     "Деревня": "tile-village",
     "Пещера": "tile-cave",
+}
+MONSTER_ICONS = {
+    "Гоблин": "https://img.icons8.com/color/512/orc.png",
+    "Скелет": "https://img.icons8.com/color/512/skeleton.png",
+    "Волк": "https://img.icons8.com/color/512/wolf.png",
+}
+BUILDING_ICONS = {
+    "Хижина": "https://img.icons8.com/color/512/hut.png",
+    "Казармы": "https://img.icons8.com/color/512/tent.png",
+    "Ратуша": "https://img.icons8.com/color/512/city-hall.png",
+    "Башня": "https://img.icons8.com/color/512/tower.png",
+    "Постройка": "https://img.icons8.com/color/512/building.png",
 }
 MONSTER_TYPES = [
     {
@@ -699,17 +711,19 @@ ACTIONS = {
     "Атаковать монстра": attack_monster,
 }
 
-BUILDING_TYPES = [
-    ("🛖", "Хижина"),
-    ("⚔️", "Казармы"),
-    ("🏛️", "Ратуша"),
-    ("🗼", "Башня"),
-]
+BUILDING_TYPES = ["Хижина", "Казармы", "Ратуша", "Башня"]
 
 
-
-def get_img_html(img_url, size="60px"):
-    return f'<img src="{img_url}" style="width: {size}; height: {size}; object-fit: contain; margin-bottom: 5px; filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.3));">'
+def get_img_html(img_url, size="60px", alt=""):
+    """Возвращает безопасный HTML-тег png-иконки."""
+    if not img_url:
+        return ""
+    return (
+        f'<img src="{html.escape(img_url)}" alt="{html.escape(alt)}" '
+        f'loading="lazy" draggable="false" '
+        f'style="width: {size}; height: {size}; object-fit: contain; '
+        f'margin-bottom: 5px; filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.3));">'
+    )
 
 
 def map_cell_html(cell, players, current=False, fog=False):
@@ -720,18 +734,16 @@ def map_cell_html(cell, players, current=False, fog=False):
     css_class = "map-cell current" if current else "map-cell"
     terrain_class = TERRAIN_CLASSES.get(cell["terrain"], "tile-field")
     parts = [
-        f'<div class="tile-icon">{get_img_html(TERRAIN_ICONS[cell["terrain"]], "50px")}</div>',
+        f'<div class="tile-icon">'
+        f'{get_img_html(TERRAIN_ICONS[cell["terrain"]], "50px", cell["terrain"])}'
+        f"</div>",
         f'<div class="map-terrain">{html.escape(cell["terrain"])}</div>',
     ]
     if cell["monster"]:
         monster = cell["monster"]
-        monster_imgs = {
-            "Гоблин": "https://cdn-icons-png.flaticon.com/512/4223/4223171.png",
-            "Скелет": "https://cdn-icons-png.flaticon.com/512/4223/4223175.png",
-            "Волк": "https://cdn-icons-png.flaticon.com/512/616/616408.png"
-        }
-        m_img = monster_imgs.get(monster["name"], "")
-        img_html = get_img_html(m_img, "30px") if m_img else ""
+        img_html = get_img_html(
+            MONSTER_ICONS.get(monster["name"], ""), "30px", monster["name"]
+        )
         parts.append(
             f'<div class="monster-seal">{img_html} {html.escape(monster["name"])} '
             f"· сила {monster['power']}</div>"
@@ -845,6 +857,9 @@ def show_combat(room, player):
     if monster.get("reward_trophy"):
         rewards.append(f"{monster['reward_trophy']} трофей")
     reward_text = " и ".join(rewards) if rewards else "без награды"
+    monster_img = get_img_html(
+        MONSTER_ICONS.get(monster["name"], ""), "48px", monster["name"]
+    )
 
     st.markdown(
         f"""
@@ -857,7 +872,8 @@ def show_combat(room, player):
       <div class="map-players">⚔️ Сила атаки: {player_attack(player)}</div>
     </div>
     <div class="map-cell combat-monster">
-      <div class="map-terrain">👹 {html.escape(monster['name'])}</div>
+      <div class="tile-icon">{monster_img}</div>
+      <div class="map-terrain">{html.escape(monster['name'])}</div>
       <div class="map-monster">Сила: {monster['power']}</div>
       <div class="map-treasure">Награда: {html.escape(reward_text)}</div>
     </div>
@@ -1001,23 +1017,19 @@ def show_board(room, player):
     crown = " 👑" if player["is_host"] else ""
     role = "Ведущий" if player["is_host"] else "Игрок"
 
-    building_imgs = {
-        "Хижина": "https://cdn-icons-png.flaticon.com/512/263/263118.png",
-        "Казармы": "https://cdn-icons-png.flaticon.com/512/2534/2534820.png",
-        "Ратуша": "https://cdn-icons-png.flaticon.com/512/2933/2933212.png",
-        "Башня": "https://cdn-icons-png.flaticon.com/512/2933/2933233.png"
-    }
     building_cards = []
     for index in range(player["buildings"]):
         if index < len(BUILDING_TYPES):
-            icon, name = BUILDING_TYPES[index]
+            name = BUILDING_TYPES[index]
+            fallback_name = name
         else:
-            icon, name = "🏗️", f"Постройка {index + 1}"
-        
-        img_url = building_imgs.get(name, "https://cdn-icons-png.flaticon.com/512/263/263118.png")
+            name = f"Постройка {index + 1}"
+            fallback_name = "Постройка"
+
+        img_url = BUILDING_ICONS.get(name, BUILDING_ICONS[fallback_name])
         building_cards.append(
             f'<div class="building-card">'
-            f'{get_img_html(img_url, "40px")}'
+            f'{get_img_html(img_url, "40px", name)}'
             f"<div>{html.escape(name)}</div></div>"
         )
     buildings_html = (
